@@ -26,21 +26,21 @@ uvx pdf-mcp
 ### Run as an MCP server
 
 ```bash
-python server.py
+python server.py --allowed-dir /path/to/documents --allowed-dir .
 ```
 
 Communicates via stdio using JSON-RPC — compatible with any MCP host (OpenCode, Claude Desktop, etc.).
 
 ## Configuration (OpenCode)
 
-Add to your `opencode.jsonc`:
+Add to your `opencode.jsonc` — include `--allowed-dir` for security:
 
 ```json
 {
   "mcp": {
     "pdf-mcp": {
       "type": "local",
-      "command": ["uv", "run", "--directory", "/path/to/pdf-mcp", "server.py"],
+      "command": ["uv", "run", "--directory", "/path/to/pdf-mcp", "server.py", "--allowed-dir", "/home/user/documents"],
       "enabled": true
     }
   }
@@ -54,21 +54,42 @@ Or install from PyPI and use:
   "mcp": {
     "pdf-mcp": {
       "type": "local",
-      "command": ["uvx", "pdf-mcp"],
+      "command": ["uvx", "pdf-mcp", "--allowed-dir", "/home/user"],
       "enabled": true
     }
   }
 }
 ```
 
+> **Security**: The `--allowed-dir` flag restricts the server to only access PDFs inside the specified directory(ies). You can repeat it to allow multiple directories. If omitted, all paths are accessible (use with caution).
+
 ## Tools
 
-### `read_pdf` — Full text extraction
-Extracts all selectable text from a PDF, page by page.
+### `read_pdf` — Full content extraction (text, markdown, layout, or structured)
+
+Extracts content from a PDF with four output formats controlled by the `format` parameter.
 
 ```
-read_pdf path="/path/to/doc.pdf"
+read_pdf path="/path/to/doc.pdf" format="text"
+read_pdf path="/path/to/doc.pdf" format="markdown"
+read_pdf path="/path/to/doc.pdf" format="blocks"
+read_pdf path="/path/to/doc.pdf" format="structured"
 ```
+
+| Format | Description |
+|---|---|
+| `text` (default) | Plain text — best for LLM ingestion |
+| `markdown` | Rich text with `##` headings and `**bold**` via font-size heuristics |
+| `blocks` | Text blocks with bounding box coordinates — layout-aware parsing |
+| `structured` | Per-span font, size, weight, and bounding box — document structure analysis |
+
+All read tools also support `max_pages=N` to cap output and avoid overwhelming context windows:
+
+```
+read_pdf path="/path/to/large.pdf" format="markdown" max_pages=5
+```
+
+> Tip: set `max_pages=10` on large documents to preview before deciding how many pages you need.
 
 ### `pdf_info` — Metadata & page info
 Returns file size, page count, title, author, producer, TOC entries.
@@ -78,10 +99,11 @@ pdf_info path="/path/to/doc.pdf"
 ```
 
 ### `pdf_pages` — Specific page extraction
-Extract specific pages with range syntax.
+Extract specific pages with range syntax and optional page cap.
 
 ```
 pdf_pages path="/path/to/doc.pdf" pages="1,3,5-7"
+pdf_pages path="/path/to/doc.pdf" pages="5-10" max_pages=3
 ```
 
 ### `pdf_search` — Text search
@@ -89,6 +111,7 @@ Case-insensitive keyword search across the document.
 
 ```
 pdf_search path="/path/to/doc.pdf" query="contract"
+pdf_search path="/path/to/doc.pdf" query="python" max_pages=3
 ```
 
 ### `pdf_images` — List embedded images
@@ -99,19 +122,17 @@ pdf_images path="/path/to/doc.pdf" pages="1-5"
 ```
 
 ### `read_pdf_blocks` — Layout-aware extraction (for CVs)
-Returns text blocks with bounding box coordinates. Use this for multi-column documents like resumes:
+Convenience wrapper around `read_pdf(path, format="blocks")`. Returns text blocks with bounding box coordinates for multi-column documents:
 
 ```
-read_pdf_blocks path="/path/to/cv.pdf"
+read_pdf_blocks path="/path/to/cv.pdf" max_pages=3
 ```
-
-Output separates sidebar (x < 200) from main body (x > 250).
 
 ### `read_pdf_structured` — Full document structure
-Per-span font family, size, weight, and bounding box — ideal for detecting headings vs body text.
+Convenience wrapper around `read_pdf(path, format="structured")`. Per-span font, size, weight, and bounding box — ideal for detecting headings vs body text.
 
 ```
-read_pdf_structured path="/path/to/cv.pdf"
+read_pdf_structured path="/path/to/cv.pdf" max_pages=5
 ```
 
 ### `read_pdf_ocr` — OCR for scanned PDFs
