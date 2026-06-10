@@ -1,0 +1,15 @@
+[project]
+name = "pdf-mcp"
+version = "0.1.0"
+description = "MCP server for PDF content extraction — text, metadata, layout analysis, and OCR"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=1.0.0",
+    "pymupdf>=1.24.0",
+]
+
+[project.scripts]
+pdf-mcp = "server:main"
+
+[tool.uv]
+dev-dependencies = []
