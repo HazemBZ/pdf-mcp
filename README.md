@@ -2,6 +2,8 @@
 
 MCP server for PDF content extraction. Provides tools to read, search, analyze layout, and OCR PDF files through the [Model Context Protocol](https://modelcontextprotocol.io).
 
+![pdf-mcp demo: a real MCP session reading metadata, searching, Markdown, OCR and refusing paths outside the sandbox](docs/demo.gif)
+
 Built with [PyMuPDF](https://pypi.org/project/PyMuPDF/) — fast, single-dependency PDF processing (~180 pages/sec).
 
 ## Quick Start
