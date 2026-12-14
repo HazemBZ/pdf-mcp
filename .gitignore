@@ -23,6 +23,5 @@ Thumbs.db
 *.swo
 
 # Test artifacts
-test_*.py
 *.pdf
 !samples/
