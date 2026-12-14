@@ -7,8 +7,10 @@
         "uv",
         "run",
         "--directory",
-        "/home/harozien/code/self/pdf-mcp",
-        "server.py"
+        "/path/to/pdf-mcp",
+        "server.py",
+        "--allowed-dir",
+        "/path/to/documents"
       ],
       "enabled": true,
       "timeout": 30000

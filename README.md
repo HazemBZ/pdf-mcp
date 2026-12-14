@@ -13,20 +13,29 @@ Built with [PyMuPDF](https://pypi.org/project/PyMuPDF/) — fast, single-depende
 
 ### Install
 
+This project is **not published on PyPI** (the `pdf-mcp` name there belongs to a different project). Install from GitHub:
+
 ```bash
-pip install pdf-mcp
+pip install git+https://github.com/HazemBZ/pdf-mcp
 ```
 
 Or run directly with uv (no install):
 
 ```bash
-uvx pdf-mcp
+uvx --from git+https://github.com/HazemBZ/pdf-mcp pdf-mcp --allowed-dir .
 ```
 
 ### Run as an MCP server
 
 ```bash
 python server.py --allowed-dir /path/to/documents --allowed-dir .
+```
+
+### Tests
+
+```bash
+pip install -e ".[test]"
+pytest
 ```
 
 Communicates via stdio using JSON-RPC — compatible with any MCP host (OpenCode, Claude Desktop, etc.).
@@ -47,21 +56,21 @@ Add to your `opencode.jsonc` — include `--allowed-dir` for security:
 }
 ```
 
-Or install from PyPI and use:
+Or run straight from GitHub:
 
 ```json
 {
   "mcp": {
     "pdf-mcp": {
       "type": "local",
-      "command": ["uvx", "pdf-mcp", "--allowed-dir", "/home/user"],
+      "command": ["uvx", "--from", "git+https://github.com/HazemBZ/pdf-mcp", "pdf-mcp", "--allowed-dir", "/home/user/documents"],
       "enabled": true
     }
   }
 }
 ```
 
-> **Security**: The `--allowed-dir` flag restricts the server to only access PDFs inside the specified directory(ies). You can repeat it to allow multiple directories. If omitted, all paths are accessible (use with caution).
+> **Security**: The `--allowed-dir` flag restricts the server to only access PDFs inside the specified directory(ies). You can repeat it to allow multiple directories. If omitted, access is limited to the current working directory. Paths are resolved first (symlinks and `..` included), so they can't escape the allowed directories.
 
 ## Tools
 

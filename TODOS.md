@@ -2,13 +2,13 @@
 
 ## High Priority
 
-- [ ] **Markdown output** — Add `read_pdf format="markdown"` via `pymupdf4llm`
+- [x] **Markdown output** — Add `read_pdf format="markdown"` via `pymupdf4llm`
       Preserves tables, headings, lists — much better for LLM consumption than raw text.
 
-- [ ] **Max pages guard** — Add `max_pages=N` parameter to all read tools
+- [x] **Max pages guard** — Add `max_pages=N` parameter to all read tools
       Prevents 300-page PDFs from blowing through the LLM's context window.
 
-- [ ] **Path sandboxing** — Restrict `path` to a configured allowed directory
+- [x] **Path sandboxing** — Restrict `path` to a configured allowed directory
       Prevents `read_pdf path="/etc/shadow"` from a malicious MCP client.
 
 ## Medium Priority

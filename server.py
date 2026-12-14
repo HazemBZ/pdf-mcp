@@ -6,7 +6,7 @@ and search from PDF files. Designed as a local MCP server for OpenCode.
 
 Usage:
     uv run python server.py --allowed-dir /path/to/docs
-    uvx pdf-mcp --allowed-dir /home/user --allowed-dir .
+    uvx --from git+https://github.com/HazemBZ/pdf-mcp pdf-mcp --allowed-dir .
 """
 
 import argparse
@@ -29,19 +29,17 @@ def _init_sandbox(dirs: list[str]) -> None:
 def _resolve_path(path: str) -> Path:
     """Resolve a path and verify it sits inside an allowed directory."""
     resolved = Path(path).expanduser().resolve()
+    # Fail closed: no allowed directories means no access. The sandbox check
+    # runs before any existence check so denied paths reveal nothing.
+    if not any(resolved == d or d in resolved.parents for d in _ALLOWED_DIRS):
+        allowed = ", ".join(str(d) for d in _ALLOWED_DIRS) or "(none)"
+        raise PermissionError(
+            f"Access denied: path is not in allowed directories ({allowed})"
+        )
     if not resolved.exists():
         raise FileNotFoundError(f"PDF not found: {resolved}")
     if not resolved.is_file():
         raise ValueError(f"Path is not a file: {resolved}")
-    if _ALLOWED_DIRS:
-        if not any(
-            resolved == d or d in resolved.parents for d in _ALLOWED_DIRS
-        ):
-            allowed = ", ".join(str(d) for d in _ALLOWED_DIRS)
-            raise PermissionError(
-                f"Access denied: {resolved} is not in allowed directories "
-                f"({allowed})"
-            )
     return resolved
 
 
@@ -61,15 +59,20 @@ def _parse_page_spec(pages: str, total: int) -> list[int]:
     result: set[int] = set()
     for part in pages.split(","):
         part = part.strip()
-        if "-" in part:
-            a, b = part.split("-", 1)
-            start = int(a.strip()) - 1
-            end = int(b.strip()) - 1
-            result.update(range(max(0, start), min(total, end + 1)))
-        else:
-            p = int(part) - 1
-            if 0 <= p < total:
-                result.add(p)
+        try:
+            if "-" in part:
+                a, b = part.split("-", 1)
+                start = int(a.strip()) - 1
+                end = int(b.strip()) - 1
+                result.update(range(max(0, start), min(total, end + 1)))
+            else:
+                p = int(part) - 1
+                if 0 <= p < total:
+                    result.add(p)
+        except ValueError:
+            raise ValueError(
+                f"Invalid page spec {part!r}: use 'all', '3', '1,3,5' or '5-10'"
+            ) from None
     return sorted(result)
 
 
@@ -132,7 +135,12 @@ def _page_to_markdown(page: pymupdf.Page) -> str:
 
 
 @mcp.tool()
-def read_pdf(path: str, format: str = "text", max_pages: int | None = None) -> str:
+def read_pdf(
+    path: str,
+    format: str = "text",
+    max_pages: int | None = None,
+    pages: str = "all",
+) -> str:
     """Extract content from a PDF file.
 
     Supports multiple output formats and a page limit to avoid
@@ -143,12 +151,13 @@ def read_pdf(path: str, format: str = "text", max_pages: int | None = None) -> s
         format: Output format — 'text' (plain), 'markdown' (headings/bold),
                 'blocks' (bounding boxes), 'structured' (full font metadata).
         max_pages: Stop after this many pages (None = all pages).
+        pages: Page selection — '1', '1,3,5', '5-10', 'all'.
     """
     resolved = _resolve_path(path)
     doc = pymupdf.open(str(resolved))
     try:
         total = doc.page_count
-        indices = _cap_pages(list(range(total)), max_pages)
+        indices = _cap_pages(_parse_page_spec(pages, total), max_pages)
 
         if format == "markdown":
             pages: list[str] = []
@@ -352,7 +361,7 @@ def read_pdf_blocks(
         pages: Page selection — '1', '1,3,5', '5-10', 'all'.
         max_pages: Stop after this many pages (None = all).
     """
-    return read_pdf(path, format="blocks", max_pages=max_pages)
+    return read_pdf(path, format="blocks", max_pages=max_pages, pages=pages)
 
 
 @mcp.tool()
@@ -368,7 +377,7 @@ def read_pdf_structured(
         pages: Page selection — '1', '1,3,5', '5-10', 'all'.
         max_pages: Stop after this many pages (None = all).
     """
-    return read_pdf(path, format="structured", max_pages=max_pages)
+    return read_pdf(path, format="structured", max_pages=max_pages, pages=pages)
 
 
 @mcp.tool()
@@ -466,10 +475,13 @@ def main() -> None:
         "-d",
         action="append",
         default=[],
-        help="Allow PDF access from this directory (can be repeated)",
+        help=(
+            "Allow PDF access from this directory (can be repeated). "
+            "Defaults to the current working directory."
+        ),
     )
     args = parser.parse_args()
-    _init_sandbox(args.allowed_dir)
+    _init_sandbox(args.allowed_dir or ["."])
     mcp.run(transport="stdio")
 
 
